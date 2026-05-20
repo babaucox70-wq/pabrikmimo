@@ -5,40 +5,64 @@ import { useEffect, useState } from "react";
 
 const ReactECharts = dynamic(() => import("echarts-for-react"), { ssr: false });
 
-type Kpi = { label: string; value: string; sub?: string };
+type DashboardData = {
+  kpi: {
+    ppm_today: number;
+    ppm_delta: number;
+    defects_24h: number;
+    lines_count: number;
+    critical_24h: number;
+    lines_ok: number;
+    worst_line: { line: string; ppm: number } | null;
+  };
+  trend: { days: string[]; lines: Record<string, number[]> };
+  defectByType: { labels: string[]; values: number[] };
+  byShift: { labels: string[]; values: number[] };
+  lines: string[];
+};
 
 export default function Dashboard() {
-  const [kpis] = useState<Kpi[]>([
-    { label: "Q-PPM (today)", value: "172", sub: "↘ 24 vs yesterday" },
-    { label: "Defects (24h)", value: "38", sub: "5 lines" },
-    { label: "Critical defects", value: "3", sub: "needs review" },
-    { label: "Lines OK", value: "4 / 5", sub: "JKEI-A3 spike" }
-  ]);
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const trend = {
+  useEffect(() => {
+    fetch("/api/dashboard")
+      .then((r) => r.json())
+      .then(setData)
+      .catch((e) => setError(String(e)));
+  }, []);
+
+  if (error) return <p style={{ color: "var(--bad)" }}>Error: {error}</p>;
+  if (!data) return <p style={{ color: "var(--muted)" }}>Loading dashboard…</p>;
+
+  const { kpi, trend, defectByType, byShift } = data;
+
+  const trendOption = {
     title: { text: "Q-PPM trend (last 14 days)", textStyle: { color: "#e6edf3", fontSize: 14 } },
     tooltip: { trigger: "axis" },
     legend: { textStyle: { color: "#8b949e" } },
-    grid: { left: 40, right: 20, top: 50, bottom: 30 },
-    xAxis: { type: "category", data: Array.from({ length: 14 }, (_, i) => `D-${13 - i}`), axisLabel: { color: "#8b949e" } },
+    grid: { left: 50, right: 20, top: 60, bottom: 40 },
+    xAxis: { type: "category", data: trend.days, axisLabel: { color: "#8b949e" } },
     yAxis: { type: "value", axisLabel: { color: "#8b949e" } },
-    series: [
-      { name: "JKEI-A1", type: "line", data: [78, 82, 75, 80, 88, 76, 70, 72, 79, 84, 80, 77, 81, 75], smooth: true },
-      { name: "JKEI-A3", type: "line", data: [310, 322, 305, 480, 475, 470, 360, 340, 330, 318, 312, 308, 315, 320], smooth: true, lineStyle: { color: "#f85149" } },
-      { name: "EPSON-B1", type: "line", data: [88, 90, 92, 86, 89, 95, 84, 90, 87, 92, 88, 85, 91, 90], smooth: true }
-    ]
+    series: Object.entries(trend.lines).map(([line, values]) => ({
+      name: line,
+      type: "line",
+      data: values,
+      smooth: true,
+      lineStyle: line === "JKEI-A3" ? { color: "#f85149" } : undefined,
+    })),
   };
 
-  const defectByType = {
+  const defectByTypeOption = {
     title: { text: "Defects by type (7d)", textStyle: { color: "#e6edf3", fontSize: 14 } },
     tooltip: { trigger: "axis" },
-    grid: { left: 40, right: 20, top: 50, bottom: 30 },
-    xAxis: { type: "category", data: ["surface", "burr", "dimension", "crack", "missing", "contam."], axisLabel: { color: "#8b949e" } },
+    grid: { left: 50, right: 20, top: 50, bottom: 30 },
+    xAxis: { type: "category", data: defectByType.labels, axisLabel: { color: "#8b949e" } },
     yAxis: { type: "value", axisLabel: { color: "#8b949e" } },
-    series: [{ type: "bar", data: [62, 48, 31, 18, 12, 9], itemStyle: { color: "#ff6900" } }]
+    series: [{ type: "bar", data: defectByType.values, itemStyle: { color: "#ff6900" } }],
   };
 
-  const shiftMix = {
+  const shiftOption = {
     title: { text: "Defects by shift (7d)", textStyle: { color: "#e6edf3", fontSize: 14 } },
     tooltip: { trigger: "item" },
     series: [
@@ -46,36 +70,55 @@ export default function Dashboard() {
         type: "pie",
         radius: ["40%", "65%"],
         label: { color: "#e6edf3" },
-        data: [
-          { name: "morning", value: 58 },
-          { name: "afternoon", value: 71 },
-          { name: "night", value: 51 }
-        ]
-      }
-    ]
+        data: byShift.labels.map((label, i) => ({ name: label, value: byShift.values[i] })),
+      },
+    ],
   };
+
+  const deltaSign = kpi.ppm_delta > 0 ? "↗" : kpi.ppm_delta < 0 ? "↘" : "→";
+  const deltaColor =
+    kpi.ppm_delta > 0 ? "var(--bad)" : kpi.ppm_delta < 0 ? "var(--ok)" : "var(--muted)";
 
   return (
     <>
       <h1>Dashboard</h1>
       <div className="grid kpi">
-        {kpis.map((k) => (
-          <div className="card" key={k.label}>
-            <div className="kpi-label">{k.label}</div>
-            <div className="kpi-value">{k.value}</div>
-            <div className="kpi-label">{k.sub}</div>
+        <div className="card">
+          <div className="kpi-label">Q-PPM (24h)</div>
+          <div className="kpi-value">{kpi.ppm_today.toLocaleString()}</div>
+          <div className="kpi-label" style={{ color: deltaColor }}>
+            {deltaSign} {Math.abs(kpi.ppm_delta).toLocaleString()} vs prior 24h
           </div>
-        ))}
+        </div>
+        <div className="card">
+          <div className="kpi-label">Defects (24h)</div>
+          <div className="kpi-value">{kpi.defects_24h}</div>
+          <div className="kpi-label">across {kpi.lines_count} lines</div>
+        </div>
+        <div className="card">
+          <div className="kpi-label">Critical (24h)</div>
+          <div className="kpi-value" style={{ color: kpi.critical_24h > 0 ? "var(--bad)" : "var(--ok)" }}>
+            {kpi.critical_24h}
+          </div>
+          <div className="kpi-label">severity ≥ 4</div>
+        </div>
+        <div className="card">
+          <div className="kpi-label">Lines OK</div>
+          <div className="kpi-value">
+            {kpi.lines_ok} / {kpi.lines_count}
+          </div>
+          <div className="kpi-label">{kpi.worst_line ? `${kpi.worst_line.line} @ ${kpi.worst_line.ppm} PPM` : "all green"}</div>
+        </div>
       </div>
       <div className="grid charts">
         <div className="card" style={{ gridColumn: "span 2" }}>
-          <ReactECharts option={trend} style={{ height: 320 }} theme="dark" />
+          <ReactECharts option={trendOption} style={{ height: 320 }} theme="dark" />
         </div>
         <div className="card">
-          <ReactECharts option={shiftMix} style={{ height: 320 }} theme="dark" />
+          <ReactECharts option={shiftOption} style={{ height: 320 }} theme="dark" />
         </div>
         <div className="card" style={{ gridColumn: "span 3" }}>
-          <ReactECharts option={defectByType} style={{ height: 280 }} theme="dark" />
+          <ReactECharts option={defectByTypeOption} style={{ height: 280 }} theme="dark" />
         </div>
       </div>
     </>

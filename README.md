@@ -2,6 +2,7 @@
   <h1>🏭 PabrikMiMo</h1>
   <p><strong>Industrial Q-PPM co-pilot powered end-to-end by Xiaomi MiMo V2.5.</strong></p>
   <p>Defect detection, root-cause analysis, shift-meeting transcription, and Indonesian voice broadcast — for SME manufacturing in Southeast Asia.</p>
+  <p><a href="https://pabrikmimo.vercel.app"><strong>🌐 Live demo →</strong></a></p>
 </div>
 
 ---

@@ -6,6 +6,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+.vercel/
 
 # Data (synthetic ok, but keep DB & customer data out)
 data/qppm.db
