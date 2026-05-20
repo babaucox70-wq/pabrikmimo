@@ -1,0 +1,32 @@
+# Build artifacts
+node_modules/
+.next/
+out/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Data (synthetic ok, but keep DB & customer data out)
+data/qppm.db
+data/qppm.db-journal
+data/reference_parts/
+data/specs/
+data/customer_*
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
